@@ -1,0 +1,10 @@
+id,name,email,age,city
+1,Alice Johnson,alice@example.com,29,New York
+2,Bob Smith,bob@example.com,34,Chicago
+3,Carol White,carol@example.com,41,Boston
+4,David Brown,,,Seattle
+5,Eve Davis,eve@example.com,27,Austin
+2,Bob Smith,bob@example.com,34,Chicago
+6,Frank Miller,frank@example.com,52,Denver
+7,,grace@example.com,38,Miami
+8,Henry Wilson,henry@example.com,45,Portland

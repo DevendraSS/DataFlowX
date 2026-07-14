@@ -1,0 +1,9 @@
+[
+  {"id": 1, "product": "Laptop", "price": 1200, "qty": 3, "warehouse": "A"},
+  {"id": 2, "product": "Mouse", "price": 25, "qty": 150, "warehouse": "B"},
+  {"id": 3, "product": "Keyboard", "price": 75, "qty": 80, "warehouse": "A"},
+  {"id": 4, "product": "Monitor", "price": 300, "qty": null, "warehouse": "C"},
+  {"id": 5, "product": "Webcam", "price": 90, "qty": 45, "warehouse": "B"},
+  {"id": 2, "product": "Mouse", "price": 25, "qty": 150, "warehouse": "B"},
+  {"id": 6, "product": "Desk Chair", "price": 220, "qty": 12, "warehouse": "A"}
+]

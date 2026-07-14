@@ -1,0 +1,244 @@
+# ============================================================
+#  DataFlowX — local development stack
+#  Run:   docker compose up -d
+#  Scale: docker compose up -d --scale worker=5
+# ============================================================
+
+services:
+  # ---------------------------------------------------------
+  #  PostgreSQL — metadata, jobs, and processed records
+  # ---------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: dfx-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dataflowx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dataflowx_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-dataflowx}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dataflowx} -d ${POSTGRES_DB:-dataflowx}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  Redis — cache + live worker progress state
+  # ---------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: dfx-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  Kafka — message broker (KRaft mode, no ZooKeeper)
+  #  Internal clients (api/worker) connect to  kafka:9092
+  #  Host tools connect to                     localhost:29092
+  # ---------------------------------------------------------
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: dfx-kafka
+    restart: unless-stopped
+    ports:
+      - "9092:9092"    # internal listener (also exposed for convenience)
+      - "29092:29092"  # external listener for host access
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      # Single-node replication settings
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Default partitions => max parallel workers per topic
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 20s
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  Kafka UI — browse topics, messages, consumer groups
+  #  http://localhost:8080
+  # ---------------------------------------------------------
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: dfx-kafka-ui
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: dataflowx
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: "true"
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  Prometheus — scrapes the API /metrics endpoint
+  #  http://localhost:9090
+  # ---------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: dfx-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  Grafana — dashboards over Prometheus
+  #  http://localhost:3000  (login: admin / admin)
+  # ---------------------------------------------------------
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: dfx-grafana
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  API Gateway (Producer) — FastAPI
+  #  http://localhost:8000  (docs at /docs)
+  # ---------------------------------------------------------
+  api:
+    build:
+      context: ./api
+    container_name: dfx-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dataflowx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dataflowx_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-dataflowx}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_RAW_TOPIC: ${KAFKA_RAW_TOPIC:-raw-data-jobs}
+      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC:-dead-letter-jobs}
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  Dashboard — React monitoring UI (served by nginx)
+  #  http://localhost:3001
+  # ---------------------------------------------------------
+  dashboard:
+    build:
+      context: ./dashboard
+    container_name: dfx-dashboard
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3001:80"
+    networks:
+      - dfx-net
+
+  # ---------------------------------------------------------
+  #  Worker (Consumer) — scale with --scale worker=N
+  # ---------------------------------------------------------
+  worker:
+    build:
+      context: ./worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dataflowx}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dataflowx_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-dataflowx}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_RAW_TOPIC: ${KAFKA_RAW_TOPIC:-raw-data-jobs}
+      KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC:-dead-letter-jobs}
+      KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP:-dataflowx-workers}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
+    networks:
+      - dfx-net
+
+volumes:
+  pgdata:
+  redis-data:
+  kafka-data:
+  uploads:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  dfx-net:
+    driver: bridge

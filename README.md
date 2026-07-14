@@ -9,6 +9,39 @@
 ![Docker](https://img.shields.io/badge/Docker-containerized-2496ED)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+![DataFlowX monitoring dashboard](docs/dashboard.png)
+
+---
+
+## ⭐ Start Here — Run it in 3 steps
+
+> New to the project? This is all you need. DataFlowX runs entirely on your own computer inside Docker — once it's on, you use it like a normal website in your browser.
+
+**The mental model — three things, always in this order:** ① Docker engine → ② the app → ③ your browser.
+
+**1. Start the engine.** Open **Docker Desktop** and wait until the whale 🐳 icon appears in your menu bar.
+
+**2. Turn the app on.** In a Terminal:
+
+```bash
+cd /Users/devendra/Downloads/DataFlowX   # the project folder
+make up                                  # starts all 9 services (~30s)
+```
+
+**3. Open the app.** Go to 👉 **http://localhost:3001**, click **Upload CSV / JSON**, and pick `samples/sample.csv`. Watch the tiles and tables update live. 🎉
+
+**Turn it off** with `make down` (your data is kept). The only commands you need:
+
+| I want to… | Command |
+|---|---|
+| Turn it **on** | `make up` |
+| Turn it **off** | `make down` |
+| Check it's on (all say "Up") | `make ps` |
+
+> 💡 **If http://localhost:3001 doesn't load**, it's almost always because Docker Desktop isn't running — check for the whale 🐳 in your menu bar.
+>
+> 📘 For the full walkthrough, features, and troubleshooting, see the **[Runbook PDF](docs/DataFlowX-Runbook.pdf)**.
+
 ---
 
 ## 📖 Overview
@@ -162,7 +195,15 @@ docker compose up -d
 docker compose ps
 ```
 
-The API will be available at **http://localhost:8000** and interactive docs at **http://localhost:8000/docs**.
+Once up, these are available:
+
+| Service | URL | Notes |
+|---|---|---|
+| **Monitoring Dashboard** (React) | http://localhost:3001 | Live tiles, throughput, status, workers |
+| **API + Swagger docs** | http://localhost:8000/docs | Upload & query datasets |
+| **Grafana** | http://localhost:3000 | login `admin` / `admin` |
+| **Prometheus** | http://localhost:9090 | Raw metrics & queries |
+| **Kafka UI** | http://localhost:8080 | Browse topics & messages |
 
 ### Scale the worker pool
 
@@ -177,12 +218,12 @@ docker compose up -d --scale worker=5
 
 Built in strict sequence — each layer is proven before the next begins.
 
-- [ ] **1. Local Orchestration** — `docker-compose.yml` with PostgreSQL, Redis, and Kafka talking on a shared network
-- [ ] **2. Database & Core Models** — FastAPI skeleton, SQLAlchemy models for `Dataset` and `Job`
-- [ ] **3. API Gateway (Producer)** — `/upload/csv`, `/upload/json` endpoints that store files, create records, and publish to Kafka
-- [ ] **4. Worker Pool (Consumers)** — separate worker script consuming Kafka, validating with Pydantic, writing to Postgres in chunks
-- [ ] **5. State & Fault Tolerance** — Redis progress tracking, retry loop, Dead Letter Queue
-- [ ] **6. Observability & Real-Time UI** — WebSockets progress stream, Prometheus metrics, Grafana + React dashboard
+- [x] **1. Local Orchestration** — `docker-compose.yml` with PostgreSQL, Redis, and Kafka (KRaft) + Kafka UI, all healthy on a shared network
+- [x] **2. Database & Core Models** — FastAPI skeleton, SQLAlchemy models for `Dataset`, `Job`, and `ProcessedRecord`
+- [x] **3. API Gateway (Producer)** — `/upload/csv`, `/upload/json` endpoints that store files, create records, and publish to Kafka
+- [x] **4. Worker Pool (Consumers)** — separate worker service consuming Kafka, validating + transforming, writing to Postgres in chunks
+- [x] **5. State & Fault Tolerance** — Redis progress tracking, retry loop, Dead Letter Queue *(verified end-to-end)*
+- [x] **6. Observability & Real-Time UI** — WebSocket live stats, `/metrics` for Prometheus, provisioned Grafana dashboard, and a React monitoring dashboard *(verified end-to-end)*
 - [ ] **7. Deployment & Scaling** — Dockerized images, GitHub Actions CI/CD, deploy to AWS EC2, scale to 10+ workers
 
 ---

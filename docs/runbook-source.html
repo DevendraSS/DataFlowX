@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --ink: #14161a;
+    --soft: #4a4f58;
+    --muted: #767c88;
+    --line: #e2e5ea;
+    --blue: #2a78d6;
+    --aqua: #1baf7a;
+    --bg-soft: #f6f8fb;
+    --code-bg: #f3f4f7;
+    --good: #0ca30c;
+    --crit: #d03b3b;
+    --warn: #b7791f;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink); line-height: 1.55; font-size: 11.5px; margin: 0;
+  }
+  h1, h2, h3, h4 { line-height: 1.25; font-weight: 680; margin: 0 0 .4em; }
+  h2 { font-size: 20px; color: var(--ink); border-bottom: 2px solid var(--blue);
+       padding-bottom: 6px; margin-top: 6px; }
+  h3 { font-size: 14.5px; margin-top: 18px; color: #1c2430; }
+  h4 { font-size: 12.5px; margin-top: 14px; color: var(--soft); }
+  p { margin: 0 0 9px; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+         background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 10.5px; }
+  pre { background: #1c2130; color: #e7ebf3; padding: 12px 14px; border-radius: 8px;
+        overflow-x: auto; font-size: 10px; line-height: 1.5; margin: 8px 0 12px; }
+  pre code { background: none; padding: 0; color: inherit; font-size: 10px; }
+  ul, ol { margin: 0 0 10px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  a { color: var(--blue); text-decoration: none; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 10.5px; }
+  th { background: var(--bg-soft); text-align: left; padding: 7px 9px; border: 1px solid var(--line);
+       font-weight: 650; color: #2a3140; }
+  td { padding: 6px 9px; border: 1px solid var(--line); vertical-align: top; }
+  td code { font-size: 10px; }
+  .page-break { page-break-before: always; }
+  .avoid-break { page-break-inside: avoid; }
+  .callout { border-left: 4px solid var(--blue); background: var(--bg-soft);
+             padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 10px 0 14px; }
+  .callout.warn { border-color: var(--warn); background: #fdf6ec; }
+  .callout.good { border-color: var(--good); background: #eef8ee; }
+  .callout.crit { border-color: var(--crit); background: #fbeeee; }
+  .callout p:last-child { margin-bottom: 0; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 9.5px;
+          font-weight: 650; }
+  .pill.done { background: #e4f6e4; color: #0a7a0a; }
+  .pill.todo { background: #fbeeee; color: #b83232; }
+  .muted { color: var(--muted); }
+  .small { font-size: 10px; }
+  img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; }
+
+  /* Cover */
+  .cover { height: 960px; display: flex; flex-direction: column; justify-content: center;
+           padding: 0 60px; color: #fff; position: relative;
+           background: linear-gradient(150deg, #123a73 0%, #2a78d6 45%, #1baf7a 120%); }
+  .cover .logo { width: 74px; height: 74px; border-radius: 18px;
+                 background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3);
+                 margin-bottom: 26px; }
+  .cover h1 { font-size: 46px; letter-spacing: -.02em; margin-bottom: 8px; }
+  .cover .tag { font-size: 18px; opacity: .92; font-weight: 400; margin-bottom: 30px; }
+  .cover .meta { font-size: 12.5px; opacity: .9; line-height: 1.9; }
+  .cover .stack { position: absolute; bottom: 54px; left: 60px; right: 60px;
+                  font-size: 10.5px; opacity: .8; border-top: 1px solid rgba(255,255,255,.25);
+                  padding-top: 14px; }
+
+  /* TOC */
+  .toc li { margin: 5px 0; }
+  .toc .num { display: inline-block; width: 26px; color: var(--blue); font-weight: 680; }
+
+  .section { padding: 0 4px; }
+  .lead { font-size: 12.5px; color: var(--soft); margin-bottom: 14px; }
+  .kv td:first-child { width: 34%; font-weight: 600; color: #2a3140; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; }
+  .diagram { background: #0f1420; color: #cdd6e6; font-family: ui-monospace, Menlo, monospace;
+             font-size: 9.5px; line-height: 1.45; padding: 16px; border-radius: 8px; white-space: pre; }
+  .tick { color: var(--good); font-weight: 700; }
+  footer, header { font-size: 9px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <div class="logo"></div>
+  <h1>DataFlowX</h1>
+  <div class="tag">Distributed Data Processing Platform<br>Feature Guide &amp; Operations Runbook</div>
+  <div class="meta">
+    <strong>Prepared for:</strong> Devendra Shekhawat<br>
+    <strong>Version:</strong> 0.1 &nbsp;·&nbsp; Steps 1–6 complete (Step 7 pending)<br>
+    <strong>Date:</strong> 14 July 2026<br>
+    <strong>Scope:</strong> Local development stack (Docker Compose)
+  </div>
+  <div class="stack">
+    Python · FastAPI · PostgreSQL · Redis · Apache Kafka · Docker · WebSockets · Prometheus · Grafana · React · GitHub Actions · AWS (planned)
+  </div>
+</section>
+
+<!-- ============ TOC ============ -->
+<section class="section page-break">
+  <h2>Contents</h2>
+  <ol class="toc" style="list-style:none; padding-left:0;">
+    <li><span class="num" style="color:#0ca30c;">★</span> <strong>START HERE — Run it in 3 steps (for a brand-new user)</strong></li>
+    <li><span class="num">1</span> Executive Summary — what this project is</li>
+    <li><span class="num">2</span> The Real-World Problem &amp; the Core Idea</li>
+    <li><span class="num">3</span> Architecture &amp; the Journey of a File</li>
+    <li><span class="num">4</span> Technology Stack</li>
+    <li><span class="num">5</span> Feature Guide (every feature, explained)</li>
+    <li><span class="num">6</span> Engineering Concepts Explained</li>
+    <li><span class="num">7</span> Data Model (database tables)</li>
+    <li><span class="num">8</span> API Reference (all endpoints)</li>
+    <li><span class="num">9</span> Project Structure (file-by-file)</li>
+    <li><span class="num">10</span> RUNBOOK — Operating the Platform</li>
+    <li><span class="num">11</span> Troubleshooting Guide</li>
+    <li><span class="num">12</span> Learning Experiments</li>
+    <li><span class="num">13</span> Roadmap &amp; What Remains</li>
+    <li><span class="num">14</span> Appendix — Ports, Env Vars, Commands, Glossary</li>
+  </ol>
+</section>
+
+<!-- ============ START HERE ============ -->
+<section class="section page-break">
+  <h2 style="border-color:#0ca30c;">★ START HERE — Running DataFlowX</h2>
+  <p class="lead">The simplest possible guide. No prior experience needed. If you only read one page, read this one.</p>
+
+  <div class="callout good">
+    <p><strong>What this actually is:</strong> DataFlowX is a small collection of programs that run <em>on your own computer</em> inside "Docker" (a container engine). When it's on, you use it like a normal website in your browser. You do not install anything each time — you just switch it on and off.</p>
+  </div>
+
+  <h3>The mental model (three things, always in this order)</h3>
+  <table>
+    <tr><th>Order</th><th>Thing</th><th>Why</th></tr>
+    <tr><td>1</td><td><strong>Docker Desktop</strong> (the engine)</td><td>Nothing can run until the engine is on. Look for the whale 🐳 in the top menu bar.</td></tr>
+    <tr><td>2</td><td><strong>The stack</strong> (the app's programs)</td><td>One command turns all 9 programs on: <code>make up</code>.</td></tr>
+    <tr><td>3</td><td><strong>Your browser</strong> (how you use it)</td><td>Open <code>http://localhost:3001</code> to see and use the app.</td></tr>
+  </table>
+
+  <h3>Step 1 — Start the engine (Docker Desktop)</h3>
+  <ul>
+    <li>Open the <strong>Docker Desktop</strong> app (Applications folder, or Spotlight search "Docker").</li>
+    <li>Wait ~30 seconds until the <strong>whale icon 🐳</strong> appears in your top menu bar and stops animating.</li>
+  </ul>
+  <div class="callout warn"><p><strong>#1 reason things "don't work":</strong> Docker Desktop isn't running. No whale in the menu bar = start here.</p></div>
+
+  <h3>Step 2 — Turn the app on (Terminal)</h3>
+  <p>Open the <strong>Terminal</strong> app (Spotlight search "Terminal"). Copy-paste these two lines, pressing Enter after each:</p>
+  <pre><code>cd /Users/devendra/Downloads/DataFlowX
+make up</code></pre>
+  <p>Text will scroll for about <strong>30 seconds</strong> — that's normal. When it stops, the app is on. (First time ever can take a few minutes.)</p>
+
+  <h3>Step 3 — Open the app</h3>
+  <p>In Chrome or Safari, go to: <strong style="font-size:13px;">http://localhost:3001</strong></p>
+  <p>You'll see the live monitoring dashboard. To try it end-to-end:</p>
+  <ol>
+    <li>Scroll to the <strong>"Upload a dataset"</strong> box.</li>
+    <li>Click the blue <strong>Upload CSV / JSON</strong> button.</li>
+    <li>Choose <code>DataFlowX/samples/sample.csv</code>.</li>
+    <li>Watch the tiles at the top change and a new row appear in <strong>Recent Datasets</strong>. 🎉 You just ran the whole system.</li>
+  </ol>
+
+  <h3>Turning it off</h3>
+  <p>In the same Terminal folder: <code>make down</code>. Your uploaded data is saved for next time.</p>
+
+  <h3 class="avoid-break">The only three commands you need</h3>
+  <table class="avoid-break">
+    <tr><th>I want to…</th><th>Type in Terminal</th></tr>
+    <tr><td>Turn it ON</td><td><code>make up</code></td></tr>
+    <tr><td>Turn it OFF</td><td><code>make down</code></td></tr>
+    <tr><td>Check if it's on (all say "Up")</td><td><code>make ps</code></td></tr>
+  </table>
+  <p class="small muted">Always run <code>cd /Users/devendra/Downloads/DataFlowX</code> first whenever you open a new Terminal window. Sections 10–11 cover everything else (all URLs, scaling, troubleshooting) once you're comfortable with the basics above.</p>
+</section>
+
+<!-- ============ 1. SUMMARY ============ -->
+<section class="section page-break">
+  <h2>1 · Executive Summary</h2>
+  <p class="lead">DataFlowX is an event-driven platform that ingests large datasets (CSV/JSON), then validates, cleans, transforms, stores, and indexes them across a pool of independent worker processes — with real-time monitoring throughout.</p>
+  <p>Instead of one program processing a huge file top-to-bottom (slow and fragile), DataFlowX accepts a file instantly, drops a "job ticket" onto a message queue, and lets a team of workers process jobs in parallel. If a worker dies, another takes over its work. If a file is broken, it is quarantined without stalling the pipeline. The whole system is observable live through a dashboard.</p>
+  <div class="callout good">
+    <p><strong>Current status:</strong> The backend and monitoring are fully built and verified end-to-end on a local Docker stack (9 containers). Steps 1–6 of the 7-step plan are complete. Step 7 (cloud deployment to AWS + CI/CD) is intentionally deferred until an AWS account is available.</p>
+  </div>
+  <h3>What you can do with it today</h3>
+  <ul>
+    <li>Upload CSV or JSON datasets through a web dashboard or REST API.</li>
+    <li>Watch them get validated (duplicates + missing values removed), cleaned, and stored — in real time.</li>
+    <li>Query the cleaned data with full-text search, filtering, sorting, and pagination.</li>
+    <li>Scale the worker pool up or down with a single command and watch the load rebalance.</li>
+    <li>Observe queue backlog, active workers, throughput, CPU, and failures on a live dashboard and in Grafana.</li>
+  </ul>
+</section>
+
+<!-- ============ 2. PROBLEM ============ -->
+<section class="section page-break">
+  <h2>2 · The Real-World Problem &amp; the Core Idea</h2>
+  <h3>The problem</h3>
+  <p>Organizations receive millions of records daily from many sources — CSV files, JSON payloads, REST APIs, IoT streams, and logs. Processing them sequentially (one after another, by a single process) becomes slow and unreliable: a single crash can lose hours of work, and you cannot simply "add more machines" to go faster.</p>
+  <h3>The core idea — the Producer–Consumer pattern</h3>
+  <p>DataFlowX separates <em>receiving</em> work from <em>doing</em> work:</p>
+  <ul>
+    <li><strong>The Producer</strong> (the FastAPI service) receives a dataset, records its metadata, drops a job ticket onto a Kafka queue, and instantly responds. It does <em>no</em> heavy lifting.</li>
+    <li><strong>Kafka</strong> is the durable manager in the middle. It safely holds tickets and hands them out, re-delivering any ticket whose worker died before confirming completion.</li>
+    <li><strong>The Consumers</strong> (worker processes) pull tickets and do the actual work — validate, clean, transform, store — reporting progress as they go.</li>
+  </ul>
+  <div class="callout">
+    <p><strong>Restaurant analogy:</strong> The API is the <em>waiter</em> (takes your order, never cooks). Kafka is the <em>order rail</em> (holds tickets in order, never loses one). Workers are the <em>cooks</em> (grab tickets and cook in parallel). Postgres is the <em>pantry/filing cabinet</em> (permanent storage). Redis is the <em>whiteboard</em> (fast, temporary "50% done" notes).</p>
+  </div>
+  <h3>Why partitions cap parallelism (key insight)</h3>
+  <p>Kafka splits a topic into <strong>partitions</strong>. Each partition is processed by exactly one worker in a consumer group at a time. Our <code>raw-data-jobs</code> topic has <strong>3 partitions</strong>, so up to 3 workers run in parallel. A 4th worker sits idle as a hot standby until an active worker crashes — then it instantly takes over. To scale beyond 3, you increase partitions.</p>
+</section>
+
+<!-- ============ 3. ARCHITECTURE ============ -->
+<section class="section page-break">
+  <h2>3 · Architecture &amp; the Journey of a File</h2>
+  <div class="diagram">                    Upload Dataset (CSV / JSON)
+                             │
+                             ▼
+                  API Gateway  (FastAPI)  ◀── the PRODUCER
+                             │  saves file + writes metadata to PostgreSQL
+                             ▼
+                  Kafka topic: raw-data-jobs   (3 partitions)
+                             │
+          ┌──────────────────┼──────────────────┐
+          ▼                  ▼                  ▼
+      Worker 1           Worker 2           Worker 3   ◀── the CONSUMERS
+          │                  │                  │
+          └────────┬─────────┴────────┬─────────┘
+                   ▼                   ▼
+            Validation          Transformation
+        (dedupe, missing)    (normalize, features)
+                   │
+                   ▼
+        Redis (live progress)  +  PostgreSQL (results)
+                   │
+                   ▼
+        Search / Analytics API   +   /metrics
+                   │
+                   ▼
+     React Dashboard   ·   Grafana   ·   Prometheus
+                             ▲
+        (failures after 3 retries) ──► Kafka topic: dead-letter-jobs</div>
+
+  <h3>The exact journey of one upload</h3>
+  <ol>
+    <li><strong>API receives the file</strong> and streams it to disk in 1&nbsp;MB chunks (never loading it all into memory).</li>
+    <li><strong>API writes two rows</strong> to PostgreSQL: a <code>Dataset</code> record and a <code>Job</code> record, both <code>pending</code>.</li>
+    <li><strong>API publishes a ticket</strong> <code>{job_id, dataset_id, file_path, file_type}</code> to <code>raw-data-jobs</code>, keyed by <code>dataset_id</code> so all messages for one dataset stay on one partition (ordered).</li>
+    <li><strong>API returns HTTP 202 Accepted</strong> immediately (typically ~20&nbsp;ms).</li>
+    <li><strong>A worker picks up the ticket</strong>, marks the job/dataset <code>processing</code>, and records its worker ID and start time.</li>
+    <li><strong>Load → Validate → Transform:</strong> reads the file with pandas; drops duplicate and empty rows; excludes rows with any missing value (counting valid/invalid); normalizes columns to snake_case; trims whitespace; adds a <code>_field_count</code> feature.</li>
+    <li><strong>Persist in chunks of 1,000</strong> to the <code>processed_records</code> table, updating Redis progress (0→100%) after each chunk.</li>
+    <li><strong>Finalize:</strong> job + dataset marked <code>completed</code> with row counts. The Kafka offset is committed only now (at-least-once delivery).</li>
+    <li><strong>On failure:</strong> retry up to 3× in-process; if still failing, push the ticket to <code>dead-letter-jobs</code> and mark the dataset <code>failed</code> — the pipeline keeps flowing for everyone else.</li>
+  </ol>
+</section>
+
+<!-- ============ 4. STACK ============ -->
+<section class="section page-break">
+  <h2>4 · Technology Stack</h2>
+  <table>
+    <tr><th>Layer</th><th>Technology</th><th>Role in DataFlowX</th></tr>
+    <tr><td>API / Gateway</td><td>Python 3.11, FastAPI, Uvicorn</td><td>Receives uploads, produces Kafka jobs, serves search + metrics + WebSockets</td></tr>
+    <tr><td>Message broker</td><td>Apache Kafka 3.8 (KRaft, no ZooKeeper)</td><td>Durable job queue; distributes work; enables retries &amp; DLQ</td></tr>
+    <tr><td>Relational DB</td><td>PostgreSQL 16</td><td>Dataset metadata, job history, processed records (JSONB)</td></tr>
+    <tr><td>Cache / state</td><td>Redis 7</td><td>Live per-dataset progress; worker heartbeats &amp; telemetry</td></tr>
+    <tr><td>Data processing</td><td>pandas</td><td>Parsing, validation, transformation</td></tr>
+    <tr><td>Real-time</td><td>WebSockets</td><td>Push live stats &amp; progress to the dashboard</td></tr>
+    <tr><td>Metrics</td><td>Prometheus + prometheus-client</td><td>Scrape &amp; store time-series metrics from the API</td></tr>
+    <tr><td>Dashboards</td><td>Grafana 11</td><td>Provisioned platform-overview dashboard</td></tr>
+    <tr><td>Frontend</td><td>React 18 + Vite + Recharts (served by nginx)</td><td>Live monitoring UI + upload</td></tr>
+    <tr><td>Containerization</td><td>Docker + Docker Compose</td><td>Runs all 9 services on one network</td></tr>
+    <tr><td>CI/CD (planned)</td><td>GitHub Actions</td><td>Build &amp; push images — Step 7</td></tr>
+    <tr><td>Cloud (planned)</td><td>AWS EC2 / S3</td><td>Deployment &amp; object storage — Step 7</td></tr>
+  </table>
+  <h3>The 9 running containers</h3>
+  <table>
+    <tr><th>Container</th><th>Image</th><th>Host port</th></tr>
+    <tr><td><code>dfx-api</code></td><td>built from <code>api/</code></td><td>8000</td></tr>
+    <tr><td><code>dfx-dashboard</code></td><td>built from <code>dashboard/</code></td><td>3001</td></tr>
+    <tr><td><code>dataflowx-worker-1</code> (scalable)</td><td>built from <code>worker/</code></td><td>—</td></tr>
+    <tr><td><code>dfx-postgres</code></td><td>postgres:16-alpine</td><td>5432</td></tr>
+    <tr><td><code>dfx-redis</code></td><td>redis:7-alpine</td><td>6379</td></tr>
+    <tr><td><code>dfx-kafka</code></td><td>apache/kafka:3.8.0</td><td>9092 / 29092</td></tr>
+    <tr><td><code>dfx-kafka-ui</code></td><td>provectuslabs/kafka-ui</td><td>8080</td></tr>
+    <tr><td><code>dfx-prometheus</code></td><td>prom/prometheus</td><td>9090</td></tr>
+    <tr><td><code>dfx-grafana</code></td><td>grafana/grafana</td><td>3000</td></tr>
+  </table>
+</section>
+
+<!-- ============ 5. FEATURES ============ -->
+<section class="section page-break">
+  <h2>5 · Feature Guide</h2>
+  <p class="lead">Every headline feature of DataFlowX, explained with how it actually works in this codebase.</p>
+
+  <h3>5.1 Data Ingestion</h3>
+  <ul>
+    <li><strong>CSV upload</strong> — <code>POST /upload/csv</code>; file must end in <code>.csv</code>.</li>
+    <li><strong>JSON upload</strong> — <code>POST /upload/json</code>; accepts a JSON array of objects <em>or</em> newline-delimited JSON.</li>
+    <li><strong>Streaming to disk</strong> — uploads are written in 1&nbsp;MB chunks with a 200&nbsp;MB safety cap, so large files don't exhaust memory.</li>
+    <li><strong>Instant acknowledgement</strong> — returns 202 with <code>dataset_id</code> and <code>job_id</code> before any processing happens.</li>
+  </ul>
+
+  <h3>5.2 Distributed Processing</h3>
+  <ul>
+    <li><strong>Worker pool</strong> — one or many identical worker containers subscribed to the same consumer group.</li>
+    <li><strong>Parallel execution</strong> — Kafka assigns partitions across workers; each processes independently.</li>
+    <li><strong>Dynamic allocation</strong> — adding/removing workers triggers an automatic Kafka rebalance; no code changes.</li>
+    <li><strong>Horizontal scaling</strong> — <code>make scale-workers N=5</code>.</li>
+  </ul>
+
+  <h3>5.3 Queue Management &amp; Fault Tolerance</h3>
+  <ul>
+    <li><strong>Kafka queue</strong> — topic <code>raw-data-jobs</code>, 3 partitions.</li>
+    <li><strong>Retry mechanism</strong> — each job is attempted up to <code>MAX_RETRIES</code> (default 3) times in-process.</li>
+    <li><strong>Dead Letter Queue</strong> — exhausted jobs are published to <code>dead-letter-jobs</code> with the error, and the dataset is marked <code>failed</code>. The main pipeline is never blocked by a "poison" file.</li>
+    <li><strong>At-least-once delivery</strong> — offsets are committed only after a job fully completes or is DLQ'd, so a crash mid-job causes safe re-delivery to another worker.</li>
+  </ul>
+
+  <h3>5.4 Validation (rules you can predict)</h3>
+  <table class="avoid-break">
+    <tr><th>Rule</th><th>Behaviour</th></tr>
+    <tr><td>Duplicate detection</td><td>Rows that are exact copies of another row are dropped.</td></tr>
+    <tr><td>Empty rows</td><td>Rows where every field is blank are dropped.</td></tr>
+    <tr><td>Missing-field handling</td><td>A row with <em>any</em> blank/null cell is counted as <strong>invalid</strong> and excluded from the clean output. Only fully-complete rows are kept.</td></tr>
+    <tr><td>Type handling</td><td>pandas infers types on load (e.g. numeric columns become numbers).</td></tr>
+  </table>
+  <div class="callout"><p><strong>Example:</strong> <code>samples/sample.csv</code> has 9 rows: 1 exact duplicate + 2 rows with a blank cell = 3 removed → <strong>6 valid / 3 invalid</strong>.</p></div>
+
+  <h3>5.5 Transformation &amp; Cleaning</h3>
+  <ul>
+    <li><strong>Normalization</strong> — column names become <code>snake_case</code> (e.g. <code>"First Name"</code> → <code>first_name</code>).</li>
+    <li><strong>Cleaning</strong> — surrounding whitespace is stripped from text values.</li>
+    <li><strong>Feature extraction</strong> — a <code>_field_count</code> column (non-null fields per row) is added; this is the extension point for richer features.</li>
+    <li><strong>Aggregation</strong> — the model supports it (JSONB records + Search API); ready to extend.</li>
+  </ul>
+
+  <h3>5.6 Storage</h3>
+  <ul>
+    <li><strong>PostgreSQL</strong> — <code>datasets</code> (metadata), <code>jobs</code> (history), <code>processed_records</code> (cleaned rows as JSONB, indexable and searchable).</li>
+    <li><strong>Redis</strong> — <code>progress:&lt;dataset_id&gt;</code> live progress; <code>dfx:worker:&lt;id&gt;</code> heartbeats (TTL 15s); <code>stats:records_processed_total</code> counter.</li>
+  </ul>
+
+  <h3>5.7 Search / Analytics API</h3>
+  <p><code>GET /search</code> over processed records supports:</p>
+  <ul>
+    <li><strong>Full-text</strong> — <code>?q=Alice</code> (case-insensitive contains across the whole record).</li>
+    <li><strong>Filtering</strong> — <code>?filter_key=city&amp;filter_value=Chicago</code> (exact match on a JSON field).</li>
+    <li><strong>Sorting</strong> — <code>?sort_by=price&amp;sort_desc=true</code>; add <code>&amp;numeric_sort=true</code> for correct numeric ordering.</li>
+    <li><strong>Pagination</strong> — <code>?page=1&amp;page_size=20</code>; response includes <code>total</code>.</li>
+  </ul>
+
+  <h3>5.8 Monitoring (Observability)</h3>
+  <ul>
+    <li><strong>React dashboard</strong> (<code>:3001</code>) — live tiles (active workers, queue backlog, failed jobs, retries, records processed, avg CPU), throughput chart, status breakdown, worker telemetry, recent datasets, and an upload button.</li>
+    <li><strong>WebSockets</strong> — <code>/ws/stats</code> (aggregate, every 2s) and <code>/ws/progress/{id}</code> (per-dataset).</li>
+    <li><strong>Prometheus</strong> (<code>:9090</code>) — scrapes <code>/metrics</code> every 5s.</li>
+    <li><strong>Grafana</strong> (<code>:3000</code>) — auto-provisioned "DataFlowX Platform Overview" dashboard with 7 panels.</li>
+  </ul>
+
+  <h3>5.9 Scalability</h3>
+  <p>Workers are stateless and identical, so you scale by running more containers. Kafka handles distribution. The ceiling is the partition count (3 today); raise it to scale further.</p>
+</section>
+
+<!-- ============ 6. CONCEPTS ============ -->
+<section class="section page-break">
+  <h2>6 · Engineering Concepts Explained</h2>
+  <table>
+    <tr><th>Concept</th><th>Where it lives in DataFlowX</th></tr>
+    <tr><td>Distributed Systems</td><td>Independent API + workers + broker + DB + cache cooperating over a network.</td></tr>
+    <tr><td>Event-Driven Architecture</td><td>Work is triggered by events (job tickets) on Kafka, not by direct calls.</td></tr>
+    <tr><td>Producer–Consumer Pattern</td><td>API produces; workers consume. The whole design.</td></tr>
+    <tr><td>Worker Pool</td><td>Many identical worker containers sharing a consumer group.</td></tr>
+    <tr><td>Task Scheduling</td><td>Kafka assigns partitions to workers and rebalances on change.</td></tr>
+    <tr><td>Retry Strategy</td><td>In-process retry loop (3×) before giving up.</td></tr>
+    <tr><td>Dead Letter Queue</td><td><code>dead-letter-jobs</code> topic isolates poison messages.</td></tr>
+    <tr><td>Caching</td><td>Redis holds fast-changing progress + telemetry.</td></tr>
+    <tr><td>Horizontal Scaling</td><td><code>--scale worker=N</code> with zero code change.</td></tr>
+    <tr><td>Fault Tolerance</td><td>At-least-once delivery + offset commit after completion.</td></tr>
+    <tr><td>Load Balancing</td><td>Kafka spreads partitions evenly across active workers.</td></tr>
+    <tr><td>REST APIs</td><td>FastAPI ingestion, dataset, and search endpoints.</td></tr>
+    <tr><td>Database Indexing</td><td>Indexed status/foreign-key columns; JSONB for flexible querying.</td></tr>
+  </table>
+</section>
+
+<!-- ============ 7. DATA MODEL ============ -->
+<section class="section page-break">
+  <h2>7 · Data Model</h2>
+  <h3>Table: <code>datasets</code></h3>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td>id</td><td>UUID (PK)</td><td>Dataset identifier</td></tr>
+    <tr><td>filename</td><td>text</td><td>Original uploaded filename</td></tr>
+    <tr><td>file_path</td><td>text</td><td>Where the file is stored on the shared volume</td></tr>
+    <tr><td>file_type</td><td>enum</td><td><code>csv</code> | <code>json</code></td></tr>
+    <tr><td>status</td><td>enum (idx)</td><td>pending / processing / completed / failed / dead_letter</td></tr>
+    <tr><td>row_count / valid_rows / invalid_rows</td><td>int</td><td>Result counts</td></tr>
+    <tr><td>error</td><td>text</td><td>Failure reason, if any</td></tr>
+    <tr><td>created_at / updated_at</td><td>timestamptz</td><td>Timestamps</td></tr>
+  </table>
+  <h3>Table: <code>jobs</code></h3>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td>id</td><td>UUID (PK)</td><td>Job identifier</td></tr>
+    <tr><td>dataset_id</td><td>UUID (FK, idx)</td><td>Which dataset this job processes</td></tr>
+    <tr><td>status</td><td>enum (idx)</td><td>Lifecycle state</td></tr>
+    <tr><td>retries</td><td>int</td><td>How many attempts were made</td></tr>
+    <tr><td>worker_id</td><td>text</td><td>Which worker handled it</td></tr>
+    <tr><td>error</td><td>text</td><td>Last error message</td></tr>
+    <tr><td>created_at / started_at / finished_at</td><td>timestamptz</td><td>Timing</td></tr>
+  </table>
+  <h3>Table: <code>processed_records</code></h3>
+  <table>
+    <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td>id</td><td>UUID (PK)</td><td>Record identifier</td></tr>
+    <tr><td>dataset_id</td><td>UUID (FK, idx)</td><td>Parent dataset</td></tr>
+    <tr><td>data</td><td>JSONB</td><td>One cleaned/validated record (arbitrary shape)</td></tr>
+    <tr><td>created_at</td><td>timestamptz</td><td>When written</td></tr>
+  </table>
+</section>
+
+<!-- ============ 8. API ============ -->
+<section class="section page-break">
+  <h2>8 · API Reference</h2>
+  <p class="lead">Interactive docs live at <code>http://localhost:8000/docs</code>.</p>
+  <table>
+    <tr><th>Method &amp; Path</th><th>Purpose</th><th>Key params / notes</th></tr>
+    <tr><td><code>GET /health</code></td><td>Liveness check</td><td>returns <code>{status: healthy}</code></td></tr>
+    <tr><td><code>POST /upload/csv</code></td><td>Ingest a CSV</td><td>multipart <code>file</code>; 202 + ids</td></tr>
+    <tr><td><code>POST /upload/json</code></td><td>Ingest a JSON</td><td>multipart <code>file</code>; 202 + ids</td></tr>
+    <tr><td><code>GET /datasets</code></td><td>List datasets</td><td><code>limit</code>, <code>offset</code></td></tr>
+    <tr><td><code>GET /datasets/{id}</code></td><td>One dataset + its jobs</td><td>full detail incl. counts</td></tr>
+    <tr><td><code>GET /datasets/{id}/progress</code></td><td>Live progress (Redis)</td><td>percent / status</td></tr>
+    <tr><td><code>GET /search</code></td><td>Query processed records</td><td><code>q, filter_key, filter_value, sort_by, sort_desc, numeric_sort, page, page_size, dataset_id</code></td></tr>
+    <tr><td><code>GET /stats</code></td><td>Aggregate stats (JSON)</td><td>powers the dashboard</td></tr>
+    <tr><td><code>GET /metrics</code></td><td>Prometheus metrics</td><td>scraped every 5s</td></tr>
+    <tr><td><code>WS /ws/stats</code></td><td>Live aggregate stream</td><td>every 2s</td></tr>
+    <tr><td><code>WS /ws/progress/{id}</code></td><td>Live per-dataset stream</td><td>every 1s</td></tr>
+  </table>
+</section>
+
+<!-- ============ 9. STRUCTURE ============ -->
+<section class="section page-break">
+  <h2>9 · Project Structure</h2>
+  <pre><code>DataFlowX/
+├── docker-compose.yml        # All 9 services on one Docker network
+├── .env.example / .env       # Configuration (ports, creds, topics)
+├── Makefile                  # Convenience commands (up/down/scale/seed…)
+├── README.md                 # Project overview + quick start
+├── samples/                  # sample.csv, sample.json (test data)
+├── docs/                     # dashboard.png, this runbook
+│
+├── api/                      # === API GATEWAY (Producer) ===
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── app/
+│       ├── main.py           # FastAPI app + startup (creates tables)
+│       ├── config.py         # Settings from environment
+│       ├── database.py       # SQLAlchemy engine + session
+│       ├── models.py         # Dataset, Job, ProcessedRecord
+│       ├── schemas.py        # Pydantic request/response shapes
+│       ├── kafka_producer.py # Publishes job tickets to Kafka
+│       ├── redis_client.py   # Reads progress + worker telemetry
+│       ├── stats.py          # Aggregates stats from DB + Redis
+│       └── routers/
+│           ├── upload.py     # /upload/csv, /upload/json
+│           ├── datasets.py   # /datasets, /datasets/{id}, /progress
+│           ├── search.py     # /search
+│           ├── metrics.py    # /stats, /metrics
+│           └── ws.py         # /ws/stats, /ws/progress
+│
+├── worker/                   # === WORKER (Consumer) ===
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── app/
+│       ├── consumer.py       # Kafka loop, retry/DLQ, heartbeat thread
+│       ├── processing.py     # Load → validate → transform → persist
+│       ├── validation.py     # Dedupe + missing-field rules
+│       ├── transform.py      # snake_case, trim, feature extraction
+│       ├── dlq.py            # Dead Letter Queue producer
+│       ├── redis_client.py   # Progress + heartbeat + counters
+│       ├── models.py         # (mirror of API models)
+│       ├── database.py / config.py
+│
+├── dashboard/                # === REACT MONITORING UI ===
+│   ├── Dockerfile (build → nginx)
+│   ├── package.json / vite.config.js / index.html
+│   └── src/
+│       ├── App.jsx           # WebSocket wiring + layout
+│       ├── api.js            # REST + WS helpers
+│       ├── theme.css         # Validated color palette (light/dark)
+│       └── components/       # StatTile, ThroughputChart, StatusChart,
+│                             #   WorkersTable, DatasetsTable, UploadPanel
+│
+└── monitoring/               # === OBSERVABILITY CONFIG ===
+    ├── prometheus.yml
+    └── grafana/provisioning + dashboards/dataflowx.json</code></pre>
+</section>
+
+<!-- ============ 10. RUNBOOK ============ -->
+<section class="section page-break">
+  <h2>10 · RUNBOOK — Operating the Platform</h2>
+  <p class="lead">Everything you do day-to-day. All commands run from the project folder unless noted.</p>
+  <pre><code>cd /Users/devendra/Downloads/DataFlowX</code></pre>
+
+  <h3>10.1 Prerequisites (one-time)</h3>
+  <ul>
+    <li><strong>Docker Desktop</strong> installed and <em>running</em> (whale icon in the menu bar). <span class="muted">Installed ✓</span></li>
+    <li><strong>Node.js</strong> (only needed if you run the dashboard outside Docker). <span class="muted">Installed ✓</span></li>
+  </ul>
+
+  <h3>10.2 Start / stop the whole stack</h3>
+  <table class="kv">
+    <tr><td>Start everything (build if needed)</td><td><code>make up</code></td></tr>
+    <tr><td>Check status (all should say "Up")</td><td><code>make ps</code></td></tr>
+    <tr><td>Stop (keeps your data)</td><td><code>make down</code></td></tr>
+    <tr><td>Stop AND wipe all data/volumes</td><td><code>make clean</code></td></tr>
+    <tr><td>Rebuild after code changes</td><td><code>make build</code> then <code>make restart</code></td></tr>
+  </table>
+  <div class="callout warn"><p><strong>First start takes a few minutes</strong> (downloads images, installs dependencies). Later starts take ~30 seconds. Wait until Postgres/Kafka/Redis show <code>(healthy)</code> before uploading.</p></div>
+
+  <h3>10.3 The URLs (bookmark these)</h3>
+  <table>
+    <tr><th>What</th><th>URL</th><th>Login</th></tr>
+    <tr><td>Monitoring Dashboard</td><td>http://localhost:3001</td><td>—</td></tr>
+    <tr><td>API + Swagger docs</td><td>http://localhost:8000/docs</td><td>—</td></tr>
+    <tr><td>Grafana</td><td>http://localhost:3000</td><td>admin / admin</td></tr>
+    <tr><td>Prometheus</td><td>http://localhost:9090</td><td>—</td></tr>
+    <tr><td>Kafka UI</td><td>http://localhost:8080</td><td>—</td></tr>
+  </table>
+
+  <h3>10.4 Upload a dataset — three ways</h3>
+  <h4>A. From the dashboard (easiest)</h4>
+  <ol>
+    <li>Open http://localhost:3001</li>
+    <li>Scroll to <strong>Upload a dataset</strong> → click <strong>Upload CSV / JSON</strong>.</li>
+    <li>Pick <code>samples/sample.csv</code> (or <code>big.csv</code> to see throughput spike).</li>
+    <li>Watch the tiles, throughput chart, and Recent Datasets update within ~2s.</li>
+  </ol>
+  <h4>B. From Swagger</h4>
+  <ol>
+    <li>Open http://localhost:8000/docs → <code>POST /upload/csv</code> → <strong>Try it out</strong>.</li>
+    <li>Choose file → <strong>Execute</strong> → copy the <code>dataset_id</code>.</li>
+    <li>Use <code>GET /datasets/{id}</code> to see the result.</li>
+  </ol>
+  <h4>C. From the terminal</h4>
+  <pre><code>make seed-csv      # uploads samples/sample.csv
+make seed-json     # uploads samples/sample.json
+# …or any file of your own:
+curl -F "file=@/path/to/your.csv" http://localhost:8000/upload/csv</code></pre>
+
+  <h3>10.5 Custom file requirements</h3>
+  <ul>
+    <li>CSV: a header row + data rows, any columns. JSON: array of objects or newline-delimited.</li>
+    <li>Filename must end in <code>.csv</code> or <code>.json</code>. Max 200&nbsp;MB.</li>
+    <li>Remember: a row with <em>any</em> empty cell is counted invalid and excluded.</li>
+  </ul>
+
+  <h3>10.6 Scaling the worker pool</h3>
+  <pre><code>make scale-workers N=3     # run 3 workers
+make ps                    # confirm 3 worker containers
+make scale-workers N=1     # scale back down</code></pre>
+  <p>Refresh the dashboard — <strong>Active Workers</strong> updates, and jobs spread across worker IDs.</p>
+
+  <h3>10.7 Inspecting the system</h3>
+  <table class="kv">
+    <tr><td>Tail all logs</td><td><code>make logs</code></td></tr>
+    <tr><td>Tail only workers</td><td><code>make logs-worker</code></td></tr>
+    <tr><td>See Kafka topics</td><td><code>docker exec dfx-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list</code></td></tr>
+    <tr><td>Read the DLQ</td><td><code>docker exec dfx-kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic dead-letter-jobs --from-beginning --timeout-ms 5000</code></td></tr>
+    <tr><td>Open a psql shell</td><td><code>docker exec -it dfx-postgres psql -U dataflowx -d dataflowx</code></td></tr>
+    <tr><td>Count processed records</td><td><code>… -c "select count(*) from processed_records;"</code></td></tr>
+    <tr><td>Redis CLI</td><td><code>docker exec -it dfx-redis redis-cli</code></td></tr>
+  </table>
+</section>
+
+<!-- ============ 11. TROUBLESHOOTING ============ -->
+<section class="section page-break">
+  <h2>11 · Troubleshooting Guide</h2>
+  <table>
+    <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+    <tr><td>Dashboard shows "Reconnecting…"</td><td>API not up yet, or stack stopped</td><td><code>make ps</code>; if API is down, <code>make up</code> and wait ~30s</td></tr>
+    <tr><td><code>make up</code> errors "cannot connect to the Docker daemon"</td><td>Docker Desktop not running</td><td>Launch Docker Desktop; wait for the whale icon; retry</td></tr>
+    <tr><td>Upload returns 400 "Expected a .csv file"</td><td>Wrong extension</td><td>Rename file to end in <code>.csv</code>/<code>.json</code></td></tr>
+    <tr><td>Dataset stuck in <code>pending</code></td><td>No worker running / worker crashed</td><td><code>make ps</code>; <code>make logs-worker</code>; <code>make scale-workers N=1</code></td></tr>
+    <tr><td>Dataset went to <code>failed</code></td><td>File couldn't be parsed (expected for bad files)</td><td>Check <code>error</code> in <code>GET /datasets/{id}</code>; inspect DLQ</td></tr>
+    <tr><td>Worker log: "Unknown topic or partition" at startup</td><td>Topic not created until first message</td><td>Harmless; disappears after the first upload</td></tr>
+    <tr><td>Grafana panels empty</td><td>No data in the time window / no uploads yet</td><td>Upload a file; set range to "Last 15 minutes"</td></tr>
+    <tr><td>Port already in use on start</td><td>Another app owns 3000/8000/…</td><td>Stop the other app, or change the host port in <code>docker-compose.yml</code></td></tr>
+    <tr><td>Everything is weird after experiments</td><td>Accumulated state</td><td><code>make clean</code> then <code>make up</code> (wipes data — fresh start)</td></tr>
+  </table>
+</section>
+
+<!-- ============ 12. EXPERIMENTS ============ -->
+<section class="section page-break">
+  <h2>12 · Learning Experiments</h2>
+  <h3>Experiment 1 — Trigger the Dead Letter Queue</h3>
+  <p>Create a file named <code>bad.json</code> containing garbage (e.g. <code>hello not json</code>), upload it, and run <code>make logs-worker</code>. You'll see 3 retry attempts, then the message pushed to the DLQ. The dataset ends <code>failed</code> — but other uploads keep working.</p>
+  <h3>Experiment 2 — Predict validation output</h3>
+  <p>Make a 10-row CSV with 2 exact duplicates and 1 row missing a value. Predict "7 valid / 3 invalid" before uploading, then confirm via <code>GET /datasets/{id}</code>.</p>
+  <h3>Experiment 3 — Watch load balancing</h3>
+  <p><code>make scale-workers N=3</code>, upload several files quickly, and watch <code>make logs-worker</code> — different worker IDs pick up different jobs. That is Kafka distributing partitions.</p>
+  <h3>Experiment 4 — See throughput live</h3>
+  <p>Open the dashboard, then upload <code>samples/big.csv</code> (6,120 rows). The Throughput chart spikes as records are written in chunks.</p>
+</section>
+
+<!-- ============ 13. ROADMAP ============ -->
+<section class="section page-break">
+  <h2>13 · Roadmap &amp; What Remains</h2>
+  <table>
+    <tr><th>#</th><th>Stage</th><th>Status</th></tr>
+    <tr><td>1</td><td>Local orchestration (Docker Compose: Postgres, Redis, Kafka, Kafka UI)</td><td><span class="pill done">DONE</span></td></tr>
+    <tr><td>2</td><td>Database &amp; core models (FastAPI + SQLAlchemy)</td><td><span class="pill done">DONE</span></td></tr>
+    <tr><td>3</td><td>API Gateway / Producer (upload endpoints → Kafka)</td><td><span class="pill done">DONE</span></td></tr>
+    <tr><td>4</td><td>Worker pool / Consumers (validate, transform, persist)</td><td><span class="pill done">DONE</span></td></tr>
+    <tr><td>5</td><td>State &amp; fault tolerance (Redis progress, retries, DLQ)</td><td><span class="pill done">DONE</span></td></tr>
+    <tr><td>6</td><td>Observability &amp; real-time UI (WebSockets, Prometheus, Grafana, React)</td><td><span class="pill done">DONE</span></td></tr>
+    <tr><td>7</td><td>Deployment &amp; scaling (Dockerized images, GitHub Actions CI/CD, AWS EC2/S3, 10+ workers)</td><td><span class="pill todo">PENDING</span></td></tr>
+  </table>
+  <h3>Step 7 — what it will involve (when you have an AWS account)</h3>
+  <ul>
+    <li>Production-grade Dockerfiles and image tags for the API and worker.</li>
+    <li>A GitHub Actions pipeline that builds and pushes images to a registry on each commit.</li>
+    <li>Provisioning an AWS EC2 instance and deploying the stack there.</li>
+    <li>Optionally switching upload storage from local disk to an S3 bucket.</li>
+    <li>Increasing Kafka partitions and demonstrating scaling to 10+ workers.</li>
+  </ul>
+  <div class="callout"><p>There is also one known enhancement noted during development: the Search API's default text sort is lexicographic; use <code>numeric_sort=true</code> for numeric fields (already implemented).</p></div>
+</section>
+
+<!-- ============ 14. APPENDIX ============ -->
+<section class="section page-break">
+  <h2>14 · Appendix</h2>
+  <h3>Ports</h3>
+  <table>
+    <tr><th>Port</th><th>Service</th></tr>
+    <tr><td>3001</td><td>React dashboard</td></tr>
+    <tr><td>8000</td><td>FastAPI</td></tr>
+    <tr><td>3000</td><td>Grafana</td></tr>
+    <tr><td>9090</td><td>Prometheus</td></tr>
+    <tr><td>8080</td><td>Kafka UI</td></tr>
+    <tr><td>5432</td><td>PostgreSQL</td></tr>
+    <tr><td>6379</td><td>Redis</td></tr>
+    <tr><td>9092 / 29092</td><td>Kafka (internal / host)</td></tr>
+  </table>
+  <h3>Environment variables (<code>.env</code>)</h3>
+  <table>
+    <tr><th>Variable</th><th>Default</th></tr>
+    <tr><td>POSTGRES_USER / _PASSWORD / _DB</td><td>dataflowx / dataflowx_secret / dataflowx</td></tr>
+    <tr><td>KAFKA_RAW_TOPIC</td><td>raw-data-jobs</td></tr>
+    <tr><td>KAFKA_DLQ_TOPIC</td><td>dead-letter-jobs</td></tr>
+    <tr><td>KAFKA_CONSUMER_GROUP</td><td>dataflowx-workers</td></tr>
+    <tr><td>MAX_RETRIES</td><td>3</td></tr>
+    <tr><td>CHUNK_SIZE</td><td>1000</td></tr>
+    <tr><td>UPLOAD_DIR</td><td>/data/uploads</td></tr>
+  </table>
+  <h3>Make targets</h3>
+  <table>
+    <tr><th>Command</th><th>Does</th></tr>
+    <tr><td><code>make up</code></td><td>Build + start the stack</td></tr>
+    <tr><td><code>make down</code></td><td>Stop (keep data)</td></tr>
+    <tr><td><code>make clean</code></td><td>Stop + wipe volumes</td></tr>
+    <tr><td><code>make ps</code></td><td>Show services</td></tr>
+    <tr><td><code>make logs</code> / <code>make logs-worker</code></td><td>Tail logs</td></tr>
+    <tr><td><code>make build</code> / <code>make restart</code></td><td>Rebuild / restart api+worker</td></tr>
+    <tr><td><code>make scale-workers N=5</code></td><td>Scale workers</td></tr>
+    <tr><td><code>make seed-csv</code> / <code>make seed-json</code></td><td>Upload sample files</td></tr>
+  </table>
+  <h3>Glossary</h3>
+  <table>
+    <tr><td><strong>Broker</strong></td><td>The Kafka server that stores and routes messages.</td></tr>
+    <tr><td><strong>Topic</strong></td><td>A named stream of messages (e.g. <code>raw-data-jobs</code>).</td></tr>
+    <tr><td><strong>Partition</strong></td><td>A sub-division of a topic; the unit of parallelism.</td></tr>
+    <tr><td><strong>Consumer group</strong></td><td>A set of workers that share a topic's partitions.</td></tr>
+    <tr><td><strong>Offset</strong></td><td>A worker's bookmark in a partition; committed after success.</td></tr>
+    <tr><td><strong>DLQ</strong></td><td>Dead Letter Queue — where repeatedly-failing jobs are parked.</td></tr>
+    <tr><td><strong>Producer / Consumer</strong></td><td>Something that writes / reads messages.</td></tr>
+    <tr><td><strong>JSONB</strong></td><td>PostgreSQL's binary JSON type — flexible &amp; queryable.</td></tr>
+  </table>
+  <p class="small muted" style="margin-top:24px; text-align:center;">DataFlowX — Feature Guide &amp; Operations Runbook · Generated 14 July 2026 · Steps 1–6 complete.</p>
+</section>
+
+</body>
+</html>

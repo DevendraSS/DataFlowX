@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # Scrape the DataFlowX API, which aggregates DB + Redis + worker metrics.
+  - job_name: "dataflowx-api"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]
