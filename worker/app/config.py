@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     # Worker behaviour
     max_retries: int = 3
-    chunk_size: int = 1000
+    chunk_size: int = 5000
     upload_dir: str = "/data/uploads"
 
     @property

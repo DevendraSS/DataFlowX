@@ -224,7 +224,7 @@ services:
       KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC:-dead-letter-jobs}
       KAFKA_CONSUMER_GROUP: ${KAFKA_CONSUMER_GROUP:-dataflowx-workers}
       MAX_RETRIES: ${MAX_RETRIES:-3}
-      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      CHUNK_SIZE: ${CHUNK_SIZE:-5000}
       UPLOAD_DIR: /data/uploads
     volumes:
       - uploads:/data/uploads

@@ -60,3 +60,7 @@ Thumbs.db
 
 # ---- Docs extraction artifacts ----
 DataFlowX-details.docx
+
+# Real subscriber data — never publish
+kafka_console_logs_US_4G_TO_5G.txt
+samples/5g-sessions.json
