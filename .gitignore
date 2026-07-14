@@ -1,0 +1,62 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---- Environment / secrets ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+
+# ---- Node / React ----
+node_modules/
+dashboard/build/
+dashboard/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ---- Docker / data volumes ----
+pgdata/
+redis-data/
+kafka-data/
+zookeeper-data/
+
+# ---- Uploaded datasets (local storage) ----
+uploads/
+data/uploads/
+*.csv.processing
+
+# ---- Logs ----
+*.log
+logs/
+
+# ---- OS / Editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# ---- Docs extraction artifacts ----
+DataFlowX-details.docx
