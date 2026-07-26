@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # API
     upload_dir: str = "/data/uploads"
 
+    # Sharding: split a large upload into shards so multiple workers process
+    # one dataset in parallel. ~shard_rows rows per shard, capped at max_shards.
+    shard_rows: int = 20000
+    max_shards: int = 12
+
     @property
     def database_url(self) -> str:
         return (

@@ -1,16 +1,19 @@
-"""The actual data-processing pipeline run by a worker for one dataset."""
+"""The data-processing pipeline a worker runs for a single shard of a dataset."""
 import json
 import logging
 import uuid
 
 import pandas as pd
 from psycopg2.extras import execute_values
-from sqlalchemy import update
 
 from app.config import settings
-from app.database import SessionLocal, engine, _json_default
-from app.models import Dataset, Status
-from app.redis_client import incr_records, set_progress
+from app.database import engine, _json_default
+from app.redis_client import (
+    incr_records,
+    set_progress,
+    shard_add_written,
+    shard_get_expected,
+)
 from app.transform import records_from_dataframe, transform_dataframe
 from app.validation import validate_dataframe
 
@@ -36,84 +39,58 @@ def _load_dataframe(file_path: str, file_type: str) -> pd.DataFrame:
     raise ValueError(f"Unsupported file type: {file_type}")
 
 
-def process_dataset(payload: dict, worker_id: str) -> int:
-    """Validate → transform → persist one dataset. Returns the number of
-    valid records written. Raises on failure so the caller's retry/DLQ
-    logic can act."""
+def process_shard(payload: dict, worker_id: str) -> tuple[int, int, int]:
+    """Validate → transform → persist ONE shard. Returns (valid, invalid, total)
+    for this shard. Raises on failure so the caller's retry/DLQ logic can act.
+    Dataset-level completion is coordinated by the caller via Redis."""
     dataset_id = payload["dataset_id"]
-    file_path = payload["file_path"]
+    shard_path = payload.get("shard_path") or payload["file_path"]
     file_type = payload["file_type"]
+    shard_index = payload.get("shard_index", 0)
 
-    set_progress(dataset_id, status="processing", worker=worker_id, percent=0)
-
-    # 1) Load
-    df = _load_dataframe(file_path, file_type)
+    # 1) Load shard
+    df = _load_dataframe(shard_path, file_type)
     total = len(df)
-    logger.info("Dataset %s loaded: %s raw rows", dataset_id, total)
+    logger.info(
+        "Dataset %s shard %s loaded: %s raw rows", dataset_id, shard_index, total
+    )
 
-    # 2) Validate
+    # 2) Validate  3) Transform
     clean_df, valid, invalid = validate_dataframe(df)
-    set_progress(dataset_id, percent=10, valid=valid, invalid=invalid)
-
-    # 3) Transform
     clean_df = transform_dataframe(clean_df)
     records = records_from_dataframe(clean_df)
 
-    # 4) Persist in chunks using fast multi-row INSERTs via psycopg2.
+    # 4) Persist in chunks using fast multi-row INSERTs. No dataset-wide delete:
+    # shards append independently and must not clobber each other's rows.
     chunk_size = settings.chunk_size
+    expected = shard_get_expected(dataset_id) or 1
     raw = engine.raw_connection()
     try:
         cur = raw.cursor()
-        # Replace any prior records for idempotent re-processing
-        cur.execute(
-            "DELETE FROM processed_records WHERE dataset_id = %s", (dataset_id,)
-        )
-        raw.commit()
-
-        written = 0
         for start in range(0, len(records), chunk_size):
             chunk = records[start:start + chunk_size]
             rows = [
-                (
-                    str(uuid.uuid4()),
-                    dataset_id,
-                    json.dumps(r, default=_json_default),
-                )
+                (str(uuid.uuid4()), dataset_id, json.dumps(r, default=_json_default))
                 for r in chunk
             ]
             execute_values(
                 cur, _INSERT_SQL, rows, template=_ROW_TEMPLATE, page_size=len(rows)
             )
             raw.commit()
-            written += len(chunk)
-            incr_records(len(chunk))  # feeds global throughput metrics
-            percent = 10 + int(85 * written / max(len(records), 1))
-            set_progress(dataset_id, percent=percent, written=written)
-
+            incr_records(len(chunk))                    # global throughput metric
+            done = shard_add_written(dataset_id, len(chunk))  # aggregate progress
+            set_progress(
+                dataset_id,
+                status="processing",
+                percent=min(99, int(100 * done / expected)),
+                written=done,
+            )
         cur.close()
     finally:
         raw.close()
 
-    # 5) Finalize dataset metadata
-    db = SessionLocal()
-    try:
-        db.execute(
-            update(Dataset)
-            .where(Dataset.id == dataset_id)
-            .values(
-                status=Status.COMPLETED,
-                row_count=total,
-                valid_rows=valid,
-                invalid_rows=invalid,
-                error=None,
-            )
-        )
-        db.commit()
-    finally:
-        db.close()
-
-    set_progress(dataset_id, status="completed", percent=100)
     logger.info(
-        "Dataset %s complete: %s valid / %s invalid rows", dataset_id, valid, invalid
+        "Dataset %s shard %s done: %s valid / %s invalid",
+        dataset_id, shard_index, valid, invalid,
     )
-    return valid
+    return valid, invalid, total

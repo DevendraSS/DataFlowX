@@ -40,19 +40,24 @@ def _delivery_report(err, msg):
         )
 
 
-def publish_job(payload: dict, key: str, topic: str | None = None) -> None:
+def publish_job(payload: dict, key: str, topic: str | None = None,
+                partition: int | None = None) -> None:
     """Publish a job ticket to Kafka.
 
-    The `key` (dataset id) determines the partition, so all messages for a
-    given dataset land on the same partition and are processed in order.
+    When `partition` is given, the message is placed on that exact partition —
+    we use this to spread a dataset's shards across partitions (and, with the
+    round-robin consumer assignor, across distinct workers).
     """
     producer = get_producer()
-    producer.produce(
+    kwargs = dict(
         topic=topic or settings.kafka_raw_topic,
         key=key.encode("utf-8"),
         value=json.dumps(payload).encode("utf-8"),
         callback=_delivery_report,
     )
+    if partition is not None:
+        kwargs["partition"] = partition
+    producer.produce(**kwargs)
     # Serve delivery callbacks without blocking the request thread.
     producer.poll(0)
 

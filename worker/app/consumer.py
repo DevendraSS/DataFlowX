@@ -22,8 +22,15 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.dlq import send_to_dlq
 from app.models import Dataset, Job, Status
-from app.processing import process_dataset
-from app.redis_client import heartbeat, set_progress
+from app.processing import process_shard
+from app.redis_client import (
+    heartbeat,
+    set_progress,
+    shard_add_result,
+    shard_finish,
+    shard_mark_failed,
+    shard_read_totals,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dataflowx.worker")
@@ -78,6 +85,34 @@ def _set_dataset_status(dataset_id, **values):
         db.close()
 
 
+def _finalize_if_last(dataset_id: str) -> None:
+    """Called once per finished shard. The worker that finishes the LAST shard
+    aggregates the counts and marks the whole dataset complete (or failed)."""
+    remaining = shard_finish(dataset_id)
+    if remaining != 0:
+        return  # more shards outstanding (or already finalized on redelivery)
+
+    valid, invalid, failed = shard_read_totals(dataset_id)
+    if failed:
+        _set_dataset_status(
+            dataset_id, status=Status.FAILED, row_count=valid + invalid,
+            valid_rows=valid, invalid_rows=invalid,
+            error="one or more shards failed",
+        )
+        set_progress(dataset_id, status="failed", percent=100)
+        logger.warning("Dataset %s finalized as FAILED (a shard failed)", dataset_id)
+    else:
+        _set_dataset_status(
+            dataset_id, status=Status.COMPLETED, row_count=valid + invalid,
+            valid_rows=valid, invalid_rows=invalid, error=None,
+        )
+        set_progress(dataset_id, status="completed", percent=100)
+        logger.info(
+            "Dataset %s COMPLETE: %s valid / %s invalid (all shards done)",
+            dataset_id, valid, invalid,
+        )
+
+
 def handle_message(payload: dict) -> None:
     job_id = payload["job_id"]
     dataset_id = payload["dataset_id"]
@@ -91,32 +126,30 @@ def handle_message(payload: dict) -> None:
     last_error = None
     for attempt in range(1, settings.max_retries + 1):
         try:
-            written = process_dataset(payload, WORKER_ID)
-            _records_done += written
+            valid, invalid, _total = process_shard(payload, WORKER_ID)
+            shard_add_result(dataset_id, valid, invalid)  # accumulate dataset totals
+            _records_done += valid
             _set_job_status(
-                job_id,
-                status=Status.COMPLETED,
-                retries=attempt - 1,
-                finished_at=_now(),
-                error=None,
+                job_id, status=Status.COMPLETED, retries=attempt - 1,
+                finished_at=_now(), error=None,
             )
+            _finalize_if_last(dataset_id)
             return
         except Exception as exc:  # noqa: BLE001 - we want to catch everything here
             last_error = f"{type(exc).__name__}: {exc}"
             logger.warning(
-                "Job %s attempt %s/%s failed: %s",
+                "Shard job %s attempt %s/%s failed: %s",
                 job_id, attempt, settings.max_retries, last_error,
             )
             _set_job_status(job_id, retries=attempt)
-            set_progress(dataset_id, status="retrying", attempt=attempt, error=last_error)
 
-    # All retries exhausted -> Dead Letter Queue
+    # All retries exhausted for this shard -> Dead Letter Queue.
     send_to_dlq(payload, last_error or "unknown error")
     _set_job_status(
         job_id, status=Status.DEAD_LETTER, finished_at=_now(), error=last_error
     )
-    _set_dataset_status(dataset_id, status=Status.FAILED, error=last_error)
-    set_progress(dataset_id, status="dead_letter", error=last_error)
+    shard_mark_failed(dataset_id)
+    _finalize_if_last(dataset_id)
 
 
 def main():
@@ -136,6 +169,9 @@ def main():
             "group.id": settings.kafka_consumer_group,
             "auto.offset.reset": "earliest",
             "enable.auto.commit": False,
+            # Spread partitions evenly across workers so a dataset's shards
+            # (placed on consecutive partitions) land on distinct workers.
+            "partition.assignment.strategy": "roundrobin",
         }
     )
     consumer.subscribe([settings.kafka_raw_topic])

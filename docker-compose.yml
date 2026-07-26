@@ -74,7 +74,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       # Default partitions => max parallel workers per topic
-      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_NUM_PARTITIONS: 12
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     volumes:
       - kafka-data:/var/lib/kafka/data
@@ -176,6 +176,8 @@ services:
       KAFKA_RAW_TOPIC: ${KAFKA_RAW_TOPIC:-raw-data-jobs}
       KAFKA_DLQ_TOPIC: ${KAFKA_DLQ_TOPIC:-dead-letter-jobs}
       UPLOAD_DIR: /data/uploads
+      SHARD_ROWS: ${SHARD_ROWS:-20000}
+      MAX_SHARDS: ${MAX_SHARDS:-12}
     volumes:
       - uploads:/data/uploads
     networks:

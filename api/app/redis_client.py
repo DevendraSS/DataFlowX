@@ -45,3 +45,17 @@ def list_workers() -> list[dict]:
 def get_records_total() -> int:
     val = redis_client.get(RECORDS_TOTAL_KEY)
     return int(val) if val else 0
+
+
+def init_dataset_shards(dataset_id: str, num_shards: int, expected_rows: int,
+                        ttl: int = 3600) -> None:
+    """Initialize the cross-shard coordination counters for a dataset."""
+    k = f"dfx:ds:{dataset_id}:"
+    pipe = redis_client.pipeline()
+    pipe.set(k + "remaining", num_shards, ex=ttl)
+    pipe.set(k + "valid", 0, ex=ttl)
+    pipe.set(k + "invalid", 0, ex=ttl)
+    pipe.set(k + "written", 0, ex=ttl)
+    pipe.set(k + "failed", 0, ex=ttl)
+    pipe.set(k + "expected", expected_rows, ex=ttl)
+    pipe.execute()

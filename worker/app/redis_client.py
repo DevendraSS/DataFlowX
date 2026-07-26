@@ -47,3 +47,44 @@ def incr_records(n: int) -> None:
     """Add to the global processed-records counter (drives throughput metrics)."""
     if n:
         redis_client.incrby(RECORDS_TOTAL_KEY, n)
+
+
+# ---- Cross-shard coordination (one dataset split across many shards) ----
+
+def _k(dataset_id: str) -> str:
+    return f"dfx:ds:{dataset_id}:"
+
+
+def shard_add_written(dataset_id: str, n: int) -> int:
+    """Add to the dataset's written-rows counter; returns the new total."""
+    return redis_client.incrby(_k(dataset_id) + "written", n)
+
+
+def shard_get_expected(dataset_id: str) -> int:
+    v = redis_client.get(_k(dataset_id) + "expected")
+    return int(v) if v else 0
+
+
+def shard_add_result(dataset_id: str, valid: int, invalid: int) -> None:
+    """Accumulate this shard's valid/invalid counts into the dataset totals."""
+    pipe = redis_client.pipeline()
+    pipe.incrby(_k(dataset_id) + "valid", valid)
+    pipe.incrby(_k(dataset_id) + "invalid", invalid)
+    pipe.execute()
+
+
+def shard_mark_failed(dataset_id: str) -> None:
+    redis_client.set(_k(dataset_id) + "failed", 1, keepttl=True)
+
+
+def shard_finish(dataset_id: str) -> int:
+    """Mark one shard done; returns the number of shards still remaining."""
+    return redis_client.decr(_k(dataset_id) + "remaining")
+
+
+def shard_read_totals(dataset_id: str) -> tuple[int, int, bool]:
+    k = _k(dataset_id)
+    valid = int(redis_client.get(k + "valid") or 0)
+    invalid = int(redis_client.get(k + "invalid") or 0)
+    failed = bool(int(redis_client.get(k + "failed") or 0))
+    return valid, invalid, failed
