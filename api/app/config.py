@@ -26,10 +26,18 @@ class Settings(BaseSettings):
     # API
     upload_dir: str = "/data/uploads"
 
+    # Browser origins allowed to call the API (comma-separated). Defaults to the
+    # dashboard only; override with CORS_ORIGINS if you serve it elsewhere.
+    cors_origins: str = "http://localhost:3001"
+
     # Sharding: split a large upload into shards so multiple workers process
     # one dataset in parallel. ~shard_rows rows per shard, capped at max_shards.
     shard_rows: int = 20000
     max_shards: int = 12
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def database_url(self) -> str:

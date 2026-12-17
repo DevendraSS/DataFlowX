@@ -5,6 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.cleanup import cleanup_orphan_uploads
+from app.config import settings
 from app.database import Base, engine
 from app.kafka_producer import flush, get_producer
 from app.routers import datasets, metrics, search, upload, ws
@@ -18,6 +20,10 @@ async def lifespan(app: FastAPI):
     # Create tables if they don't exist (fine for dev; use Alembic in prod).
     Base.metadata.create_all(bind=engine)
     get_producer()  # warm the Kafka connection
+    try:
+        cleanup_orphan_uploads()  # drop upload files that no dataset owns
+    except Exception as exc:  # noqa: BLE001 - never block startup on cleanup
+        logger.warning("Upload cleanup skipped: %s", exc)
     logger.info("DataFlowX API started.")
     yield
     flush()
@@ -31,10 +37,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Allow the React dashboard (any origin in dev) to call the API.
+# Only the React dashboard origin may call the API from a browser
+# (default http://localhost:3001; override with CORS_ORIGINS).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origin_list,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -67,3 +67,7 @@ samples/5g-sessions.json
 
 # Large generated mock dataset (safe/synthetic, but too big for git)
 samples/5g-session-data.json
+
+# Local agent skills / customizations
+.agents/
+

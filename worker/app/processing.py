@@ -14,6 +14,7 @@ from app.redis_client import (
     shard_add_written,
     shard_get_expected,
 )
+from app.storage import shard_file_path
 from app.transform import records_from_dataframe, transform_dataframe
 from app.validation import validate_dataframe
 
@@ -44,7 +45,8 @@ def process_shard(payload: dict, worker_id: str) -> tuple[int, int, int]:
     for this shard. Raises on failure so the caller's retry/DLQ logic can act.
     Dataset-level completion is coordinated by the caller via Redis."""
     dataset_id = payload["dataset_id"]
-    shard_path = payload.get("shard_path") or payload["file_path"]
+    # The path is derived and validated here, never taken from the message.
+    shard_path = shard_file_path(payload)
     file_type = payload["file_type"]
     shard_index = payload.get("shard_index", 0)
 

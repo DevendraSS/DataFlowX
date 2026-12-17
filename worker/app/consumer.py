@@ -31,6 +31,7 @@ from app.redis_client import (
     shard_mark_failed,
     shard_read_totals,
 )
+from app.storage import delete_dataset_files, parse_uuid
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("dataflowx.worker")
@@ -107,6 +108,12 @@ def _finalize_if_last(dataset_id: str) -> None:
             valid_rows=valid, invalid_rows=invalid, error=None,
         )
         set_progress(dataset_id, status="completed", percent=100)
+        # Fully processed: the raw upload (may hold real subscriber data) and its
+        # shards are no longer needed. Failed datasets keep theirs for debugging.
+        try:
+            delete_dataset_files(dataset_id)
+        except Exception as exc:  # noqa: BLE001 - cleanup must not fail the job
+            logger.warning("Cleanup of dataset %s files failed: %s", dataset_id, exc)
         logger.info(
             "Dataset %s COMPLETE: %s valid / %s invalid (all shards done)",
             dataset_id, valid, invalid,
@@ -114,8 +121,13 @@ def _finalize_if_last(dataset_id: str) -> None:
 
 
 def handle_message(payload: dict) -> None:
-    job_id = payload["job_id"]
-    dataset_id = payload["dataset_id"]
+    # Reject malformed tickets before touching the DB or the filesystem.
+    try:
+        job_id = parse_uuid(payload.get("job_id"))
+        dataset_id = parse_uuid(payload.get("dataset_id"))
+    except ValueError as exc:
+        logger.error("Dropping malformed job message: %s", exc)
+        return
 
     _set_job_status(
         job_id, status=Status.PROCESSING, worker_id=WORKER_ID, started_at=_now()

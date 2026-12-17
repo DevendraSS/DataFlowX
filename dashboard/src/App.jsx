@@ -124,7 +124,7 @@ export default function App() {
       </div>
 
       <p className="footnote">
-        DataFlowX · API on :8000 · Grafana on :3000 · Kafka UI on :8080
+        DataFlowX · API on :8000 · Grafana on :3002 · Kafka UI on :8080
       </p>
     </div>
   );
